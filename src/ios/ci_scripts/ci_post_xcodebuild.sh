@@ -5,14 +5,7 @@ set -euo pipefail
 say() { echo "[deliver] $*"; }
 [ "${CI_XCODEBUILD_EXIT_CODE:-1}" = 0 ] || { say "Xcode failed, nothing to deliver"; exit 0; }
 repo="$CI_PRIMARY_REPOSITORY_PATH"; source "$repo/app.env"; source "$repo/job.env"
-say "have: $(compgen -e | grep -E '^CI_.*(PATH|NUMBER)$' | tr '\n' ' ')"
-signed="${CI_APP_STORE_SIGNED_APP_PATH:-}"
-if [ -z "$signed" ]; then
-  say "no App Store signed app; exporting it from the archive"; signed="$(mktemp -d)"
-  /usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' -c 'Add :destination string export' -c "Add :teamID string $TEAM_ID" "$signed/options.plist" > /dev/null
-  xcodebuild -exportArchive -archivePath "$CI_ARCHIVE_PATH" -exportPath "$signed" -exportOptionsPlist "$signed/options.plist" -allowProvisioningUpdates 2>&1 | tail -15 || say "own export failed"
-fi
-ipa="$(find "$signed" -name '*.ipa' | head -1)"
+ipa="$(find "${CI_APP_STORE_SIGNED_APP_PATH:?no App Store signed app}" -name '*.ipa' | head -1)"
 [ -n "$ipa" ] || { say "no .ipa in $CI_APP_STORE_SIGNED_APP_PATH"; exit 1; }
 
 work="$(mktemp -d)"; unzip -q "$ipa" 'Payload/*.app/Info.plist' 'Payload/*.app/embedded.mobileprovision' -d "$work"
