@@ -193,18 +193,11 @@ jobs:
         working-directory: ${{ env.SRC }}
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          FILL_CACHE: ${{ inputs.fill_cache }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ "$FILL_CACHE" = true ] && [ -z "$KEYSTORE_B64" ]; then
-            # The real key is not here yet. This build is thrown away, so any key will do.
-            KEYSTORE_PASSWORD=fillcache KEY_ALIAS=fill KEY_PASSWORD=fillcache
-            keytool -genkeypair -keystore fill.keystore -storetype PKCS12 -storepass fillcache -keypass fillcache -alias fill -keyalg RSA -keysize 2048 -validity 30 -dname CN=fill
-            KEYSTORE_B64=$(base64 -w0 fill.keystore); rm -f fill.keystore
-          fi
           : "${KEYSTORE_B64:?ANDROID_KEYSTORE_BASE64 is required}"
           : "${KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD is required}"
           : "${KEY_ALIAS:?ANDROID_KEY_ALIAS is required}"
@@ -306,7 +299,6 @@ jobs:
           key: compiled-code-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Verify the artifact carries the expected signing key
-        if: ${{ !inputs.fill_cache }}
         # EAS mints a brand-new keystore, without failing, when it is asked for
         # remote credentials for a package that has none. That is how an AAB was
         # produced for a renamed package signed with a certificate Play had never
